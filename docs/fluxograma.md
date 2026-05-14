@@ -34,11 +34,10 @@ flowchart TD
     T3[/mag658_msgs/msg/DecisionData/]
 
     V[mag_view]
-    V1[Subscrever MagData]
-    V2[Subscrever AnalyzedData]
-    V3[Subscrever DecisionData]
-    V4[Mostrar informação ao utilizador]
-    V5[Chamar serviço start/stop]
+    V1[Subscrever AnalyzedData]
+    V2[Subscrever DecisionData]
+    V3[Mostrar informação ao utilizador]
+    V4[Chamar serviço start/stop]
 
     S[/mag658_msgs/srv/SetStreaming/]
 
@@ -62,7 +61,7 @@ flowchart TD
     T2 --> V
     T3 --> V
 
-    V --> V1 --> V2 --> V3 --> V4 --> V5
-    V5 --> S
+    V --> V1 --> V2 --> V3 --> V4
+    V4 --> S
     S --> D
 ```

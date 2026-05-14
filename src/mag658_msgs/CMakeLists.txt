@@ -12,6 +12,7 @@ find_package(std_msgs REQUIRED)
 
 set(msg_files
   "msg/MagData.msg"
+  "msg/AnalyzedData.msg"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

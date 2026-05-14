@@ -1,0 +1,15 @@
+mag658_node:
+  ros__parameters:
+    port: "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_B00291SL-if00-port0"
+    baudrate: 115200
+
+    frame_id: "mag658"
+
+    auto_start: false
+    startup_delay_ms: 0
+
+    scan_data_type: 3
+    scan_average_count: 1
+    scan_repeat_count: 16777215
+    scan_time_delay: 100
+    scan_start_delay: 100
