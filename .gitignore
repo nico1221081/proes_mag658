@@ -37,3 +37,9 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Caches de ferramentas de desenvolvimento
+.cache/
+.agents/
+.codex/
+compile_commands.json

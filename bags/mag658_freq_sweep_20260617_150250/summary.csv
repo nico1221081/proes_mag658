@@ -1,0 +1,2 @@
+name,bag_dir,scan_time_delay_ms,expected_frequency_hz,repeat_count,duration_s,result,reasons,mean_frequency_hz,loss_percent,lost_packets,checksum_errors,framing_errors,duplicate_packets,out_of_order_packets,dropped_raw_packets,max_gap_ms,autoscan_packets,published_packets,bytes_received
+T01_dt1000ms_type3_avg1,bags/mag658_freq_sweep_20260617_150250/T01_dt1000ms_type3_avg1,1000,1.0,120,120,PASS,,0.9819982303643094,0.0,0,0,0,0,0,0,1023.739343,120,120,3996

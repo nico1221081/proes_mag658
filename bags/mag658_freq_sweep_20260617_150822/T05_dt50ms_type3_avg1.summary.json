@@ -1,0 +1,22 @@
+{
+  "autoscan_packets": 1827,
+  "bag_dir": "bags/mag658_freq_sweep_20260617_150822/T05_dt50ms_type3_avg1",
+  "bytes_received": 60477,
+  "checksum_errors": 0,
+  "dropped_raw_packets": 0,
+  "duplicate_packets": 0,
+  "duration_s": 120,
+  "expected_frequency_hz": 20.0,
+  "framing_errors": 0,
+  "loss_percent": 0.0,
+  "lost_packets": 0,
+  "max_gap_ms": 81.017664,
+  "mean_frequency_hz": 14.298594893919384,
+  "name": "T05_dt50ms_type3_avg1",
+  "out_of_order_packets": 0,
+  "published_packets": 1827,
+  "reasons": "mean_frequency_hz=14.299<16.000",
+  "repeat_count": 2400,
+  "result": "FAIL",
+  "scan_time_delay_ms": 50
+}

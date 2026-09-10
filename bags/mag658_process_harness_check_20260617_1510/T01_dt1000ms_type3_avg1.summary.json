@@ -1,0 +1,22 @@
+{
+  "autoscan_packets": 8,
+  "bag_dir": "bags/mag658_process_harness_check_20260617_1510/T01_dt1000ms_type3_avg1",
+  "bytes_received": 290,
+  "checksum_errors": 0,
+  "dropped_raw_packets": 0,
+  "duplicate_packets": 0,
+  "duration_s": 8,
+  "expected_frequency_hz": 1.0,
+  "framing_errors": 0,
+  "loss_percent": 0.0,
+  "lost_packets": 0,
+  "max_gap_ms": 1023.2482249999999,
+  "mean_frequency_hz": 0.9817643610726017,
+  "name": "T01_dt1000ms_type3_avg1",
+  "out_of_order_packets": 0,
+  "published_packets": 8,
+  "reasons": "",
+  "repeat_count": 8,
+  "result": "PASS",
+  "scan_time_delay_ms": 1000
+}

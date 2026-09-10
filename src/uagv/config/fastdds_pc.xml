@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Perfil do Fast DDS para o lado do operador.
+
+  Por omissao o Fast DDS usa multicast para descobrir os outros nodes, e
+  isso nao funciona de forma fiavel na rede sem fios usada nos ensaios.
+  Aqui obriga-se o trafego a passar so pela interface sem fios e indica-se
+  diretamente o endereco do robo, para a descoberta ser feita ponto a ponto
+  em vez de por multicast.
+
+  O endereco tem de ser acertado sempre que a rede muda.
+-->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>wifi_udp</transport_id>
+      <type>UDPv4</type>
+      <maxInitialPeersRange>100</maxInitialPeersRange>
+      <interfaces>
+        <allowlist>
+          <interface name="wlp1s0" netmask_filter="OFF"/>
+        </allowlist>
+      </interfaces>
+    </transport_descriptor>
+  </transport_descriptors>
+
+  <participant profile_name="uagv_wifi_participant" is_default_profile="true">
+    <rtps>
+      <useBuiltinTransports>false</useBuiltinTransports>
+      <userTransports>
+        <transport_id>wifi_udp</transport_id>
+      </userTransports>
+      <builtin>
+        <avoid_builtin_multicast>true</avoid_builtin_multicast>
+        <initialPeersList>
+          <locator>
+            <udpv4>
+              <address>10.202.202.70</address>
+            </udpv4>
+          </locator>
+        </initialPeersList>
+      </builtin>
+    </rtps>
+  </participant>
+</profiles>

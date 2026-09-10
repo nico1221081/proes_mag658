@@ -1,0 +1,22 @@
+{
+  "average_count": 1,
+  "baudrate": 115200,
+  "confirmation_duration_s": 60,
+  "created_at": "2026-06-17T16:28:25",
+  "data_type": 3,
+  "duration_s": 60,
+  "max_gap_multiplier": 100.0,
+  "min_frequency_ratio": 0.0,
+  "params_file": "src/mag658_driver/config/mag658_driver.yaml",
+  "start_delay_ms": 100,
+  "time_delays_ms": [
+    20,
+    10
+  ],
+  "topics": [
+    "/mag658/data",
+    "/mag658/comm_diagnostics",
+    "/rosout",
+    "/parameter_events"
+  ]
+}

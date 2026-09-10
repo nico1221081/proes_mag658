@@ -1,0 +1,22 @@
+{
+  "autoscan_packets": 120,
+  "bag_dir": "bags/mag658_freq_sweep_20260617_150822/T01_dt1000ms_type3_avg1",
+  "bytes_received": 3995,
+  "checksum_errors": 0,
+  "dropped_raw_packets": 0,
+  "duplicate_packets": 0,
+  "duration_s": 120,
+  "expected_frequency_hz": 1.0,
+  "framing_errors": 0,
+  "loss_percent": 0.0,
+  "lost_packets": 0,
+  "max_gap_ms": 1024.323891,
+  "mean_frequency_hz": 0.9818708502295939,
+  "name": "T01_dt1000ms_type3_avg1",
+  "out_of_order_packets": 0,
+  "published_packets": 120,
+  "reasons": "",
+  "repeat_count": 120,
+  "result": "PASS",
+  "scan_time_delay_ms": 1000
+}

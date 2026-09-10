@@ -1,0 +1,3 @@
+name,bag_dir,scan_time_delay_ms,expected_frequency_hz,repeat_count,duration_s,result,reasons,mean_frequency_hz,loss_percent,lost_packets,checksum_errors,framing_errors,duplicate_packets,out_of_order_packets,dropped_raw_packets,max_gap_ms,autoscan_packets,published_packets,bytes_received
+T01_dt20ms_type3_avg1,bags/mag658_freq_probe_20_10ms_20260617/T01_dt20ms_type3_avg1,20,50.0,3000,60,PASS,,25.421901080511198,0.0,0,0,0,0,0,0,48.665153000000004,1723,1723,56933
+T02_dt10ms_type3_avg1,bags/mag658_freq_probe_20_10ms_20260617/T02_dt10ms_type3_avg1,10,100.0,6000,60,PASS,,33.591435477404985,0.0,0,0,0,0,0,0,32.517716,2278,2278,75509

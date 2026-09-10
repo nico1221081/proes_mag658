@@ -1,3 +1,32 @@
+/**
+ * @file mag658_node.cpp
+ * @brief ROS 2 driver node for the MAG658 magnetometer/accelerometer sensor.
+ *
+ * This node communicates with a MAG658 sensor over a serial (UART) port using
+ * a custom framed binary protocol (DLE/STX/ETX framing with a 16-bit checksum).
+ *
+ * Architecture overview:
+ *   - A dedicated read thread (read_loop) continuously reads raw bytes from the
+ *     serial port and assembles them into complete protocol frames.
+ *   - Completed frames are pushed onto a thread-safe queue (packet_queue_).
+ *   - A dedicated processing thread (processing_loop) dequeues packets and
+ *     dispatches them to parse/publish logic.
+ *   - A ROS 2 service (/mag658/set_streaming) allows external nodes to start
+ *     or stop the sensor data stream at runtime.
+ *   - Parsed sensor data is published on /mag658/data as
+ *     mag658_msgs/msg/MagData.
+ *
+ * Supported sensor reply types (scan_data_type parameter):
+ *   1 - Magnetometer only
+ *   2 - Accelerometer only
+ *   3 - Magnetometer + Accelerometer (default)
+ *
+ * Protocol framing (DLE-STX / DLE-ETX):
+ *   Frame: 0x10 0x02 <payload bytes, with 0x10 escaped as 0x10 0x10> 0x10 0x03
+ *   The payload ends with a 2-byte little-endian checksum. The checksum is the
+ *   sum of all payload bytes starting from 0xFFFF, masked to 16 bits.
+ */
+
 #include <cstdint>
 #include <mag658_msgs/msg/mag_data.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -23,22 +52,46 @@
 
 class Mag658Node : public rclcpp::Node {
 public:
+  // -------------------------------------------------------------------------
   // Constructor
+  // -------------------------------------------------------------------------
+  /**
+   * @brief Declares parameters, opens the serial port, starts worker threads
+   *        and sends the first handshake request.
+   */
   Mag658Node() : Node("mag658_node") {
-    // Declaração dos parâmetros do nó
+    // ----- Declare and read ROS 2 parameters -------------------------------
+
+    // Serial port device path, for example /dev/ttyUSB0 or /dev/serial/by-id/...
     this->declare_parameter<std::string>("port", "/dev/ttyUSB0");
+
+    // Serial baud rate. The driver accepts common termios baud rates and falls
+    // back to 115200 if an unsupported value is supplied.
     this->declare_parameter<int>("baudrate", 115200);
 
+    // frame_id stamped into every published MagData message header.
     this->declare_parameter<std::string>("frame_id", "mag658");
+
+    // If true, start streaming automatically after receiving REP_SERIALNO.
     this->declare_parameter<bool>("auto_start", false);
 
+    // Sensor scan configuration:
+    //   scan_data_type     : 1=mag only, 2=accel only, 3=mag+accel
+    //   scan_average_count : number of internal averages per output sample
+    //   scan_repeat_count  : how many scans to perform (0xFFFFFF = continuous)
+    //   scan_time_delay    : delay between consecutive scans (ms)
+    //   scan_start_delay   : delay before the first scan starts (ms)
     this->declare_parameter<int>("scan_data_type", 3);
     this->declare_parameter<int>("scan_average_count", 1);
     this->declare_parameter<int>("scan_repeat_count", 0xFFFFFF);
     this->declare_parameter<int>("scan_time_delay", 100);
     this->declare_parameter<int>("scan_start_delay", 100);
+
+    // Optional delay after opening the port before sending commands. Useful if
+    // the sensor needs time to finish its own power-on initialisation.
     this->declare_parameter<int>("startup_delay_ms", 0);
 
+    // ----- Retrieve parameter values ---------------------------------------
     std::string port = this->get_parameter("port").as_string();
     int baudrate = this->get_parameter("baudrate").as_int();
 
@@ -68,15 +121,19 @@ public:
       startup_delay_ms = 0;
     }
 
-    // Criação do publisher
+    // ----- Create ROS 2 publisher and service ------------------------------
+
+    // Publisher: converted sensor data. SensorDataQoS is appropriate for data
+    // streams where the latest sample matters more than reliable backlog.
     publisher_ = this->create_publisher<mag658_msgs::msg::MagData>(
         "mag658/data", rclcpp::SensorDataQoS());
 
+    // Service: allows callers to start (true) or stop (false) streaming.
     streaming_service_ = this->create_service<std_srvs::srv::SetBool>(
     "mag658/set_streaming",
     std::bind(&Mag658Node::set_streaming_callback, this, std::placeholders::_1, std::placeholders::_2));
 
-    // Abertura da porta serial
+    // ----- Open the serial port --------------------------------------------
     if (!open_serial_port(port, baudrate)) {
       RCLCPP_ERROR(this->get_logger(), "Failed to open serial port %s",
                    port.c_str());
@@ -90,18 +147,28 @@ public:
         std::this_thread::sleep_for(std::chrono::milliseconds(startup_delay_ms));
     }
 
-    // Start processing thread
+    // ----- Start background threads ----------------------------------------
+
+    // Processing thread: dequeues raw packets and parses/publishes them.
     processing_thread_ = std::thread(&Mag658Node::processing_loop, this);
 
-    // Start serial read thread
+    // Read thread: reads bytes from the serial port and assembles frames.
     read_thread_ = std::thread(&Mag658Node::read_loop, this);
 
-    // Send start request
+    // ----- Send initial handshake command ----------------------------------
+    // REQ_SERIALNO (broadcast addr=0xFF): asks the sensor to reply with its
+    // address, serial number and 16-byte unique ID.
     if(!req_serialno()){
       RCLCPP_ERROR(this->get_logger(), "Failed to send serial number request");
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Destructor
+  // -------------------------------------------------------------------------
+  /**
+   * @brief Stops streaming, stops worker threads and closes the serial port.
+   */
   ~Mag658Node() {
     uint8_t addr = sensor_address_.load();
 
@@ -128,39 +195,51 @@ public:
   }
 
 private:
-  int serial_fd_ = -1;
-  std::atomic<uint8_t> sensor_address_{0};
-  uint16_t serial_number_ = 0;
-  std::array<uint8_t, 16> sensor_id_{};
-  std::atomic<bool> running_{true};
+  // -------------------------------------------------------------------------
+  // Member variables
+  // -------------------------------------------------------------------------
 
-  std::thread read_thread_;
-  std::thread processing_thread_;
+  int serial_fd_ = -1;                     ///< Serial port file descriptor.
+  std::atomic<uint8_t> sensor_address_{0}; ///< Address learned from REP_SERIALNO.
+  uint16_t serial_number_ = 0;             ///< Sensor serial number.
+  std::array<uint8_t, 16> sensor_id_{};    ///< 16-byte unique sensor ID.
+  std::atomic<bool> running_{true};        ///< Set false to request thread shutdown.
 
-  std::mutex serial_write_mutex_;
+  std::thread read_thread_;                ///< Reads bytes from the serial port.
+  std::thread processing_thread_;          ///< Parses completed frames.
+
+  std::mutex serial_write_mutex_;          ///< Protects concurrent serial writes.
 
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr streaming_service_;
 
-  std::atomic<bool> streaming_enabled_{false};
+  std::atomic<bool> streaming_enabled_{false}; ///< True while the sensor is streaming.
 
-  std::string frame_id_{"mag658"};
-  bool auto_start_{false};
+  std::string frame_id_{"mag658"};         ///< Frame used in MagData headers.
+  bool auto_start_{false};                 ///< Start streaming after REP_SERIALNO if true.
 
-  int scan_data_type_{3};
-  uint32_t scan_average_count_{1};
-  uint32_t scan_repeat_count_{0xFFFFFF};
-  uint32_t scan_time_delay_{100};
-  uint32_t scan_start_delay_{100};
+  int scan_data_type_{3};                  ///< 1=mag, 2=accel, 3=mag+accel.
+  uint32_t scan_average_count_{1};         ///< Internal averaging count.
+  uint32_t scan_repeat_count_{0xFFFFFF};   ///< Number of scans; 0xFFFFFF = continuous.
+  uint32_t scan_time_delay_{100};          ///< Delay between scans in ms.
+  uint32_t scan_start_delay_{100};         ///< Delay before first scan in ms.
 
+  /**
+   * @brief Raw protocol payload paired with the time at which it arrived.
+   *
+   * The DLE/STX/ETX bytes have already been removed, but the checksum bytes are
+   * still present and are checked later by process_packet().
+   */
   struct RawPacket {
     std::vector<uint8_t> payload;
     rclcpp::Time timeStamp;
   };
 
+  // Fila que liga a thread de leitura a thread de processamento.
   std::mutex queue_mutex_;
   std::condition_variable queue_cv_;
   std::deque<RawPacket> packet_queue_;
 
+  // Limite para evitar crescimento infinito de memoria se o parsing atrasar.
   static constexpr size_t MAX_QUEUE_SIZE = 1000;
   std::atomic<uint64_t> dropped_raw_packets_{0};
 
@@ -224,6 +303,7 @@ private:
     }
   }
 
+  // Configura a porta serie em modo raw: sem eco, sem processamento de texto.
   bool open_serial_port(const std::string &port, int baudrate) {
     serial_fd_ = open(port.c_str(), O_RDWR | O_NOCTTY | O_SYNC);
     if (serial_fd_ < 0) {
@@ -286,6 +366,7 @@ private:
     return true;
   }
 
+  // Recebe um payload do protocolo e acrescenta framing + checksum.
   bool send_payload(const std::vector<uint8_t> &payload) {
     std::vector<uint8_t> body = payload;
     std::vector<uint8_t> checksum_bytes = checksum(body);
@@ -441,8 +522,10 @@ private:
     return true;
   }
 
+  // Estados usados para reconhecer o enquadramento DLE/STX ... DLE/ETX.
   enum class RxState { WAIT_DLE, WAIT_STX, IN_FRAME, AFTER_DLE };
 
+  // Le bytes da porta serie e monta pacotes completos.
   void read_loop() {
     RxState state = RxState::WAIT_DLE;
     uint8_t buf[256];
@@ -558,6 +641,7 @@ private:
     };
   }
 
+  // Retira pacotes da fila e chama o parser principal.
   void processing_loop() {
     while (running_.load() && rclcpp::ok()) {
       RawPacket pkt;
@@ -580,6 +664,7 @@ private:
     }
   }
 
+  // Valida checksum, identifica o comando e envia para o parser certo.
   void process_packet(const std::vector<uint8_t> &payload,
                       const rclcpp::Time &time_rcv) {
 
@@ -643,6 +728,7 @@ private:
     }
   }
 
+  // Converte REP_AUTO_SCAN_RESULT para MagData.
   void rep_auto_scan_result(const std::vector<uint8_t> &data,
                             const rclcpp::Time &time_rcv) {
     if (data.size() < 16) {

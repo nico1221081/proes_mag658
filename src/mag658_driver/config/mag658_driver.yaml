@@ -1,3 +1,7 @@
+# Parametros do driver do MAG658.
+#
+# A porta e identificada pelo id do conversor USB e nao por /dev/ttyUSBx,
+# que muda de numero conforme a ordem em que os dispositivos sao ligados.
 mag658_node:
   ros__parameters:
     port: "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_B00291SL-if00-port0"
@@ -5,11 +9,20 @@ mag658_node:
 
     frame_id: "mag658"
 
+    # Com auto_start a false, o node identifica o sensor e fica a espera de
+    # /mag658/set_streaming. Evita que o sensor comece a debitar dados so por
+    # se ter arrancado o node.
     auto_start: false
     startup_delay_ms: 0
 
+    # 1 = so magnetometro, 2 = so acelerometro, 3 = ambos na mesma trama.
     scan_data_type: 3
     scan_average_count: 1
+    # Maximo de 24 bits: na pratica, aquisicao continua.
     scan_repeat_count: 16777215
+    # Pausa entre aquisicoes, em ms. Nao e o periodo de amostragem: o sensor
+    # acrescenta a isto o tempo da propria medicao. Com 100 ms saem cerca de
+    # 8,4 amostras por segundo, que foi o ponto estavel mais rapido nos
+    # ensaios de caracterizacao.
     scan_time_delay: 100
     scan_start_delay: 100

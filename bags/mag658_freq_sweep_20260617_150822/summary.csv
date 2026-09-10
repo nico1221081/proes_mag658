@@ -1,0 +1,9 @@
+name,bag_dir,scan_time_delay_ms,expected_frequency_hz,repeat_count,duration_s,result,reasons,mean_frequency_hz,loss_percent,lost_packets,checksum_errors,framing_errors,duplicate_packets,out_of_order_packets,dropped_raw_packets,max_gap_ms,autoscan_packets,published_packets,bytes_received
+T01_dt1000ms_type3_avg1,bags/mag658_freq_sweep_20260617_150822/T01_dt1000ms_type3_avg1,1000,1.0,120,120,PASS,,0.9818708502295939,0.0,0,0,0,0,0,0,1024.323891,120,120,3995
+T02_dt500ms_type3_avg1,bags/mag658_freq_sweep_20260617_150822/T02_dt500ms_type3_avg1,500,2.0,240,120,PASS,,1.9230249723437634,0.0,0,0,0,0,0,0,528.369988,240,240,7965
+T03_dt200ms_type3_avg1,bags/mag658_freq_sweep_20260617_150822/T03_dt200ms_type3_avg1,200,5.0,600,120,PASS,,4.568255442306356,0.0,0,0,0,0,0,0,224.87804,583,583,19322
+T04_dt100ms_type3_avg1,bags/mag658_freq_sweep_20260617_150822/T04_dt100ms_type3_avg1,100,10.0,1200,120,PASS,,8.359407165118615,0.0,0,0,0,0,0,0,129.381159,1068,1068,35361
+T05_dt50ms_type3_avg1,bags/mag658_freq_sweep_20260617_150822/T05_dt50ms_type3_avg1,50,20.0,2400,120,FAIL,mean_frequency_hz=14.299<16.000,14.298594893919384,0.0,0,0,0,0,0,0,81.017664,1827,1827,60477
+T05_dt50ms_type3_avg1_repeat,bags/mag658_freq_sweep_20260617_150822/T05_dt50ms_type3_avg1_repeat,50,20.0,2400,120,FAIL,mean_frequency_hz=14.298<16.000,14.29794277222998,0.0,0,0,0,0,0,0,80.858901,1826,1826,60400
+CONFIRM_STABLE_100ms_5min,bags/mag658_freq_sweep_20260617_150822/CONFIRM_STABLE_100ms_5min,100,10.0,3000,300,PASS,,8.359196096158572,0.0,0,0,0,0,0,0,128.80219100000002,2739,2739,90651
+CONFIRM_UNSTABLE_50ms_5min,bags/mag658_freq_sweep_20260617_150822/CONFIRM_UNSTABLE_50ms_5min,50,20.0,6000,300,FAIL,mean_frequency_hz=14.299<16.000,14.298976430828803,0.0,0,0,0,0,0,0,81.051491,4686,4686,155547

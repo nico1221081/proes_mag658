@@ -1,0 +1,100 @@
+# Parametros dos nodes do UAGV.
+#
+# Um bloco por node, com o nome tal como aparece no `ros2 node list`. Alterar
+# valores aqui nao obriga a recompilar nada.
+
+uagv_motor_node:
+  ros__parameters:
+    cmd_vel_topic: /cmd_vel
+    odom_topic: /odom
+    motor_telemetry_topic: /motor/telemetry
+    frame_id: odom
+    child_frame_id: base_link
+    # A odometria e publicada em /odom, mas a TF fica desligada por omissao
+    # para nao entrar em conflito com outra fonte de TF que exista no sistema.
+    publish_tf: false
+
+    # Frequencia do ciclo de controlo. Convem ficar bem acima da dinamica dos
+    # motores para o controlador ter tempo de corrigir.
+    control_hz: 50.0
+    wheel_radius_m: 0.065
+    wheel_base_m: 0.185
+    ticks_per_revolution: 4480
+
+    # Ganhos do controlador de velocidade, um por roda.
+    #
+    # So o termo proporcional esta ativo: com termo integral, o robo oscilava
+    # a baixa velocidade. O integral_limit fica na mesma como salvaguarda,
+    # caso se volte a ligar o ki.
+    pwm_freq_hz: 1000.0
+    kp: 8.0
+    ki: 0.0
+    kd: 0.0
+    max_pwm: 70.0
+    # PWM minimo para o motor comecar a rodar. Os dois valores sao
+    # diferentes porque os motores nao sao iguais: abaixo disto ficam so a
+    # zumbir sem andar.
+    min_pwm_left: 33.0
+    min_pwm_right: 31.0
+    integral_limit: 20.0
+    # Zona morta em torno de velocidade nula: com o robo parado, evita que o
+    # controlador ande a corrigir ruido dos encoders.
+    target_deadband_rad_s: 0.01
+
+    # Limites de velocidade aceites em /cmd_vel.
+    max_linear_m_s: 0.10
+    max_angular_rad_s: 1.0
+
+    # Se ficar este tempo sem receber comandos, o robo para sozinho. E a
+    # ultima rede de seguranca se o operador ou a rede falharem.
+    cmd_timeout_s: 0.5
+
+    # Correcoes de montagem: inverter o sinal de um encoder que conta ao
+    # contrario, ou trocar os motores se a cablagem estiver invertida.
+    left_encoder_sign: 1
+    right_encoder_sign: 1
+    swap_motors: false
+
+# Teleoperacao pelo teclado. Os passos sao o quanto cada tecla altera a
+# velocidade; os maximos deviam acompanhar os do motor_node.
+keyboard_teleop:
+  ros__parameters:
+    cmd_vel_topic: /cmd_vel
+    linear_step: 0.01
+    angular_step: 0.10
+    max_linear_m_s: 0.10
+    max_angular_rad_s: 1.0
+    publish_hz: 10.0
+
+# Consola do operador, na maquina remota. O robot_host tem de ser o IP do
+# Raspberry Pi na rede em uso.
+operator_console:
+  ros__parameters:
+    robot_host: 10.202.202.70
+    robot_port: 8765
+    window_name: UAGV camera
+    linear_step: 0.01
+    angular_step: 0.10
+    max_linear_m_s: 0.10
+    max_angular_rad_s: 1.0
+    publish_hz: 10.0
+    warn_after_s: 5.0
+
+# Ponte TCP, do lado do robo. O image_hz e a qualidade JPEG sao o
+# compromisso entre ver bem e nao entupir a ligacao sem fios.
+robot_tcp_bridge:
+  ros__parameters:
+    host: 0.0.0.0
+    port: 8765
+    cmd_vel_topic: /cmd_vel
+    image_topic: /camera/image_raw
+    motor_telemetry_topic: /motor/telemetry
+    image_hz: 8.0
+    jpeg_quality: 70
+
+# Visualizador simples da camara, para quando ha comunicacao ROS 2 direta.
+camera_viewer:
+  ros__parameters:
+    image_topic: /camera/image_raw
+    window_name: UAGV camera
+    encoding: bgr8
