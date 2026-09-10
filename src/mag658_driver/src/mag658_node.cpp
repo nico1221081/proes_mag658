@@ -1,30 +1,33 @@
 /**
  * @file mag658_node.cpp
- * @brief ROS 2 driver node for the MAG658 magnetometer/accelerometer sensor.
+ * @brief Driver ROS 2 do magnetometro e acelerometro MAG658.
  *
- * This node communicates with a MAG658 sensor over a serial (UART) port using
- * a custom framed binary protocol (DLE/STX/ETX framing with a 16-bit checksum).
+ * O sensor comunica em RS-422, atraves de um conversor para USB, com um
+ * protocolo binario proprio: cada trama vem delimitada por DLE/STX e DLE/ETX
+ * e termina num checksum de 16 bit.
  *
- * Architecture overview:
- *   - A dedicated read thread (read_loop) continuously reads raw bytes from the
- *     serial port and assembles them into complete protocol frames.
- *   - Completed frames are pushed onto a thread-safe queue (packet_queue_).
- *   - A dedicated processing thread (processing_loop) dequeues packets and
- *     dispatches them to parse/publish logic.
- *   - A ROS 2 service (/mag658/set_streaming) allows external nodes to start
- *     or stop the sensor data stream at runtime.
- *   - Parsed sensor data is published on /mag658/data as
- *     mag658_msgs/msg/MagData.
+ * O node tem duas threads:
+ *   - read_loop() le bytes da porta serie e monta tramas completas;
+ *   - processing_loop() tira as tramas da fila, valida e publica.
  *
- * Supported sensor reply types (scan_data_type parameter):
- *   1 - Magnetometer only
- *   2 - Accelerometer only
- *   3 - Magnetometer + Accelerometer (default)
+ * A separacao e de proposito. Se fosse tudo no mesmo ciclo, o tempo gasto a
+ * validar checksums e a publicar seria tempo em que ninguem estaria a esvaziar
+ * o buffer do sistema operativo, e os bytes que chegassem entretanto podiam
+ * perder-se.
  *
- * Protocol framing (DLE-STX / DLE-ETX):
- *   Frame: 0x10 0x02 <payload bytes, with 0x10 escaped as 0x10 0x10> 0x10 0x03
- *   The payload ends with a 2-byte little-endian checksum. The checksum is the
- *   sum of all payload bytes starting from 0xFFFF, masked to 16 bits.
+ * A aquisicao liga-se e desliga-se pelo servico /mag658/set_streaming, e os
+ * dados convertidos saem em /mag658/data como mag658_msgs/msg/MagData.
+ *
+ * Tipos de resposta suportados (parametro scan_data_type):
+ *   1 - so magnetometro
+ *   2 - so acelerometro
+ *   3 - magnetometro e acelerometro (o que se usa)
+ *
+ * Enquadramento das tramas:
+ *   0x10 0x02  <dados, com o 0x10 escrito duas vezes quando aparece>  0x10 0x03
+ *
+ * A carga util acaba num checksum de 2 bytes em little endian, que e a soma de
+ * todos os bytes a partir de 0xFFFF, truncada a 16 bit.
  */
 
 #include <cstdint>
@@ -53,45 +56,49 @@
 class Mag658Node : public rclcpp::Node {
 public:
   // -------------------------------------------------------------------------
-  // Constructor
+  // Construtor
   // -------------------------------------------------------------------------
   /**
-   * @brief Declares parameters, opens the serial port, starts worker threads
-   *        and sends the first handshake request.
+   * @brief Le os parametros, abre a porta serie, arranca as threads e pergunta
+   *        ao sensor quem e.
    */
   Mag658Node() : Node("mag658_node") {
-    // ----- Declare and read ROS 2 parameters -------------------------------
+    // ----- Declarar e ler os parametros ROS 2 ------------------------------
 
-    // Serial port device path, for example /dev/ttyUSB0 or /dev/serial/by-id/...
+    // Caminho do dispositivo. Convem usar /dev/serial/by-id/... e nao
+    // /dev/ttyUSBx, que muda de numero conforme a ordem das ligacoes.
     this->declare_parameter<std::string>("port", "/dev/ttyUSB0");
 
-    // Serial baud rate. The driver accepts common termios baud rates and falls
-    // back to 115200 if an unsupported value is supplied.
+    // Taxa de transmissao. So se aceitam as taxas normais do termios; se vier
+    // outra coisa, avisa-se e usa-se 115200.
     this->declare_parameter<int>("baudrate", 115200);
 
-    // frame_id stamped into every published MagData message header.
+    // frame_id que vai no header de cada MagData publicada.
     this->declare_parameter<std::string>("frame_id", "mag658");
 
-    // If true, start streaming automatically after receiving REP_SERIALNO.
+    // Se true, arranca a aquisicao logo apos identificar o sensor.
     this->declare_parameter<bool>("auto_start", false);
 
-    // Sensor scan configuration:
-    //   scan_data_type     : 1=mag only, 2=accel only, 3=mag+accel
-    //   scan_average_count : number of internal averages per output sample
-    //   scan_repeat_count  : how many scans to perform (0xFFFFFF = continuous)
-    //   scan_time_delay    : delay between consecutive scans (ms)
-    //   scan_start_delay   : delay before the first scan starts (ms)
+    // Configuracao da aquisicao:
+    //   scan_data_type     : 1=magnetometro, 2=acelerometro, 3=ambos
+    //   scan_average_count : medias internas por amostra publicada
+    //   scan_repeat_count  : numero de scans; 0xFFFFFF equivale a continuo
+    //   scan_time_delay    : pausa entre scans, em ms
+    //   scan_start_delay   : atraso antes do primeiro scan, em ms
+    //
+    // Atencao ao scan_time_delay: e a pausa *entre* aquisicoes e nao o periodo
+    // de amostragem, porque a cada trama acresce o tempo da propria medicao.
     this->declare_parameter<int>("scan_data_type", 3);
     this->declare_parameter<int>("scan_average_count", 1);
     this->declare_parameter<int>("scan_repeat_count", 0xFFFFFF);
     this->declare_parameter<int>("scan_time_delay", 100);
     this->declare_parameter<int>("scan_start_delay", 100);
 
-    // Optional delay after opening the port before sending commands. Useful if
-    // the sensor needs time to finish its own power-on initialisation.
+    // Espera opcional depois de abrir a porta e antes de enviar comandos. O
+    // sensor precisa de alguns segundos desde que e alimentado ate dar dados.
     this->declare_parameter<int>("startup_delay_ms", 0);
 
-    // ----- Retrieve parameter values ---------------------------------------
+    // ----- Guardar os valores lidos ----------------------------------------
     std::string port = this->get_parameter("port").as_string();
     int baudrate = this->get_parameter("baudrate").as_int();
 
@@ -121,19 +128,19 @@ public:
       startup_delay_ms = 0;
     }
 
-    // ----- Create ROS 2 publisher and service ------------------------------
+    // ----- Criar o publisher e o servico -----------------------------------
 
-    // Publisher: converted sensor data. SensorDataQoS is appropriate for data
-    // streams where the latest sample matters more than reliable backlog.
+    // SensorDataQoS: num fluxo de sensor interessa mais a amostra mais recente
+    // do que garantir a entrega de todas as anteriores.
     publisher_ = this->create_publisher<mag658_msgs::msg::MagData>(
         "mag658/data", rclcpp::SensorDataQoS());
 
-    // Service: allows callers to start (true) or stop (false) streaming.
+    // Servico para ligar (true) e desligar (false) a aquisicao.
     streaming_service_ = this->create_service<std_srvs::srv::SetBool>(
     "mag658/set_streaming",
     std::bind(&Mag658Node::set_streaming_callback, this, std::placeholders::_1, std::placeholders::_2));
 
-    // ----- Open the serial port --------------------------------------------
+    // ----- Abrir a porta serie ---------------------------------------------
     if (!open_serial_port(port, baudrate)) {
       RCLCPP_ERROR(this->get_logger(), "Failed to open serial port %s",
                    port.c_str());
@@ -147,27 +154,27 @@ public:
         std::this_thread::sleep_for(std::chrono::milliseconds(startup_delay_ms));
     }
 
-    // ----- Start background threads ----------------------------------------
+    // ----- Arrancar as threads ---------------------------------------------
 
-    // Processing thread: dequeues raw packets and parses/publishes them.
+    // Thread de processamento: tira pacotes da fila, valida e publica.
     processing_thread_ = std::thread(&Mag658Node::processing_loop, this);
 
-    // Read thread: reads bytes from the serial port and assembles frames.
+    // Thread de leitura: le bytes da porta serie e monta as tramas.
     read_thread_ = std::thread(&Mag658Node::read_loop, this);
 
-    // ----- Send initial handshake command ----------------------------------
-    // REQ_SERIALNO (broadcast addr=0xFF): asks the sensor to reply with its
-    // address, serial number and 16-byte unique ID.
+    // ----- Perguntar ao sensor quem e --------------------------------------
+    // REQ_SERIALNO em broadcast (endereco 0xFF). A resposta traz o endereco do
+    // sensor, sem o qual nenhum outro pedido pode ser construido.
     if(!req_serialno()){
       RCLCPP_ERROR(this->get_logger(), "Failed to send serial number request");
     }
   }
 
   // -------------------------------------------------------------------------
-  // Destructor
+  // Destrutor
   // -------------------------------------------------------------------------
   /**
-   * @brief Stops streaming, stops worker threads and closes the serial port.
+   * @brief Manda parar a aquisicao, encerra as threads e fecha a porta serie.
    */
   ~Mag658Node() {
     uint8_t addr = sensor_address_.load();
@@ -196,38 +203,38 @@ public:
 
 private:
   // -------------------------------------------------------------------------
-  // Member variables
+  // Variaveis membro
   // -------------------------------------------------------------------------
 
-  int serial_fd_ = -1;                     ///< Serial port file descriptor.
-  std::atomic<uint8_t> sensor_address_{0}; ///< Address learned from REP_SERIALNO.
-  uint16_t serial_number_ = 0;             ///< Sensor serial number.
-  std::array<uint8_t, 16> sensor_id_{};    ///< 16-byte unique sensor ID.
-  std::atomic<bool> running_{true};        ///< Set false to request thread shutdown.
+  int serial_fd_ = -1;                     ///< File descriptor da porta serie.
+  std::atomic<uint8_t> sensor_address_{0}; ///< Endereco vindo do REP_SERIALNO.
+  uint16_t serial_number_ = 0;             ///< Numero de serie do sensor.
+  std::array<uint8_t, 16> sensor_id_{};    ///< ID unico de 16 bytes.
+  std::atomic<bool> running_{true};        ///< Passa a false para as threads sairem.
 
-  std::thread read_thread_;                ///< Reads bytes from the serial port.
-  std::thread processing_thread_;          ///< Parses completed frames.
+  std::thread read_thread_;                ///< Le bytes da porta serie.
+  std::thread processing_thread_;          ///< Interpreta as tramas ja montadas.
 
-  std::mutex serial_write_mutex_;          ///< Protects concurrent serial writes.
+  std::mutex serial_write_mutex_;          ///< Protege escritas simultaneas na porta.
 
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr streaming_service_;
 
-  std::atomic<bool> streaming_enabled_{false}; ///< True while the sensor is streaming.
+  std::atomic<bool> streaming_enabled_{false}; ///< Estado atual da aquisicao.
 
-  std::string frame_id_{"mag658"};         ///< Frame used in MagData headers.
-  bool auto_start_{false};                 ///< Start streaming after REP_SERIALNO if true.
+  std::string frame_id_{"mag658"};         ///< Referencial dos headers de MagData.
+  bool auto_start_{false};                 ///< Arrancar a aquisicao sozinho.
 
-  int scan_data_type_{3};                  ///< 1=mag, 2=accel, 3=mag+accel.
-  uint32_t scan_average_count_{1};         ///< Internal averaging count.
-  uint32_t scan_repeat_count_{0xFFFFFF};   ///< Number of scans; 0xFFFFFF = continuous.
-  uint32_t scan_time_delay_{100};          ///< Delay between scans in ms.
-  uint32_t scan_start_delay_{100};         ///< Delay before first scan in ms.
+  int scan_data_type_{3};                  ///< 1=mag, 2=accel, 3=ambos.
+  uint32_t scan_average_count_{1};         ///< Medias internas por amostra.
+  uint32_t scan_repeat_count_{0xFFFFFF};   ///< Numero de scans; 0xFFFFFF = continuo.
+  uint32_t scan_time_delay_{100};          ///< Pausa entre scans, em ms.
+  uint32_t scan_start_delay_{100};         ///< Atraso antes do primeiro scan, em ms.
 
   /**
-   * @brief Raw protocol payload paired with the time at which it arrived.
+   * @brief Carga util de uma trama, com a hora a que chegou.
    *
-   * The DLE/STX/ETX bytes have already been removed, but the checksum bytes are
-   * still present and are checked later by process_packet().
+   * Os bytes de enquadramento ja foram retirados, mas o checksum ainda la esta:
+   * so e validado mais tarde, no process_packet().
    */
   struct RawPacket {
     std::vector<uint8_t> payload;

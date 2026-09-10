@@ -42,7 +42,7 @@ de anomalia por eixo, a direcao horizontal estimada e um resumo do evento em
 curso (identificador, duracao, valores de pico).
 
 A `bearing_rad` vale `NaN` quando nao ha alvo. E uma aproximacao grosseira:
-o campo de um dipolo nao aponta para a fonte, excepto em posicoes
+o campo de um dipolo nao aponta para a fonte, exceto em posicoes
 particulares.
 
 ### `CommDiagnostics`

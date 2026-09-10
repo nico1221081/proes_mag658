@@ -37,7 +37,7 @@ flowchart TB
 ```
 
 A direcao publicada e uma aproximacao grosseira: o campo de um dipolo nao
-aponta para a fonte, excepto em posicoes particulares. Serve para dar um
+aponta para a fonte, exceto em posicoes particulares. Serve para dar um
 sentido de rotacao ao robo, nao para localizar o objeto.
 
 **Estado:** implementado e exercitado em bancada com dados reproduzidos. Nunca

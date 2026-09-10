@@ -56,10 +56,8 @@ class MagView(Node):
         super().__init__('mag_view')
 
         self.declare_parameter('refresh_hz', 5.0)
-        self.declare_parameter('service_timeout_s', 2.0)
 
         self.refresh_period = 1.0 / float(self.get_parameter('refresh_hz').value)
-        self.service_timeout = float(self.get_parameter('service_timeout_s').value)
 
         self.create_subscription(
             AnalyzedData, '/mag658/analysis', self.on_analysis, qos_profile_sensor_data)
@@ -129,7 +127,9 @@ class MagView(Node):
             try:
                 response = future.result()
                 self.status_line = f'{name}: {response.message}'
-            except Exception as exc:  # noqa: BLE001 - queremos mostrar qualquer falha
+            except Exception as exc:
+                # Apanhar tudo de proposito: qualquer falha do servico deve
+                # aparecer na consola em vez de deitar o node abaixo.
                 self.status_line = f'{name}: falhou ({exc})'
 
         self.pending = still_pending

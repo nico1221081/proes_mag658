@@ -23,7 +23,7 @@ desses disparos curtos.
 
 A direcao publicada e atan2(dBy, dBx) no referencial do sensor. E uma
 aproximacao grosseira: o campo de um dipolo nao aponta para a fonte,
-excepto em casos particulares. Serve para dar um sentido de rotacao ao
+exceto em casos particulares. Serve para dar um sentido de rotacao ao
 mag_navigation, nao para localizar o alvo.
 
 Nota: este node ainda nao foi validado com o sensor ligado.

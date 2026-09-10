@@ -32,7 +32,7 @@ declarar alvo em cada oscilacao curta do sinal.
 5. Direcao publicada: `atan2(dBy, dBx)` no referencial do sensor.
 
 A direcao e uma aproximacao grosseira. O campo de um dipolo nao aponta
-para a fonte, excepto em casos particulares.
+para a fonte, exceto em casos particulares.
 
 ## Parametros
 

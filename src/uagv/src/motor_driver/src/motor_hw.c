@@ -400,7 +400,7 @@ void uagv_encoder_set_sign(UagvEncoder *encoder, int sign)
 }
 
 // -------------------------------------------------------------------------
-// Kinematics and PID helpers
+// Cinematica e passo do PID
 // -------------------------------------------------------------------------
 /**
  * @brief Converte delta de ticks em velocidade angular da roda.

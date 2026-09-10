@@ -151,7 +151,7 @@ public:
     set_up_hardware();
     set_up_pid();
 
-    // ----- Open and claim hardware -----------------------------------------
+    // ----- Abrir o GPIO e reservar os pinos --------------------------------
     // A partir daqui entramos na parte fisica: abrir GPIO e reservar pinos.
     if (uagv_hardware_open(&hw_) < 0) {
       throw std::runtime_error("Failed to open motor hardware");
@@ -268,7 +268,7 @@ private:
   bool swap_motors_;
 
   // -------------------------------------------------------------------------
-  // Member variables: odometry and previous samples
+  // Variaveis membro: odometria e amostras anteriores
   // -------------------------------------------------------------------------
 
   // Estado da pose estimada pela odometria.
@@ -288,7 +288,7 @@ private:
   double prev_target_angular_rad_s_ = 0.0;
 
   // -------------------------------------------------------------------------
-  // Member variables: command state and ROS objects
+  // Variaveis membro: estado do comando e objetos ROS
   // -------------------------------------------------------------------------
 
   // Target recebido do /cmd_vel. Usa mutex porque e escrito pelo callback ROS
@@ -314,7 +314,7 @@ private:
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
   // -------------------------------------------------------------------------
-  // Hardware and PID setup
+  // Configuracao do hardware e do PID
   // -------------------------------------------------------------------------
   /**
    * @brief Copia os parametros ROS para a estrutura C UagvHardware.

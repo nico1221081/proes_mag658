@@ -239,8 +239,8 @@ private:
   std::atomic<uint64_t> invalid_accel_packets_{0};
   std::atomic<uint64_t> invalid_temp_packets_{0};
 
-  // Protects non-atomic diagnostic state updated by processing_loop()
-  // and read by the ROS timer callback.
+  // Protege o estado de diagnostico que nao e atomico, escrito pela
+  // processing_loop() e lido pela callback do timer do ROS.
   std::mutex diagnostics_mutex_;
 
   uint32_t last_packet_number_{0};
