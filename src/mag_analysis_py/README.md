@@ -7,11 +7,14 @@ Este pacote analisa os dados publicados pelo MAG658.
 - `mag_analysis_py/mag_analysis.py`: analise principal; publica `AnalyzedData`.
 - `mag_analysis_py/mag_analysis2.py`: variante que acompanha o estado de cada evento magnetico.
 - `mag_analysis_py/mag_analysis3.py`: variante experimental que analisa `mx`, `my`, `mz` separadamente.
+- `mag_analysis_py/mag_live_plot.py`: visualização em tempo real (não publica nada).
 
 So o `mag_analysis.py` faz parte da cadeia. As outras duas foram escritas
 durante os ensaios para perceber melhor o sinal e ficam como ferramentas de
 estudo: a variante 2 resume cada evento no log, a variante 3 mostra o que se
-passa em cada eixo separadamente.
+passa em cada eixo separadamente. O `mag_live_plot` é só para ver — três
+gráficos ao vivo (módulo com a banda de deteção, os três eixos, e o módulo
+da aceleração), útil para demonstrações e depuração.
 
 Nodes instalados:
 
@@ -19,6 +22,18 @@ Nodes instalados:
 ros2 run mag_analysis_py mag_analysis_node    # o da cadeia
 ros2 run mag_analysis_py mag_analysis_node2   # resumo de eventos
 ros2 run mag_analysis_py mag_analysis_node3   # por eixo
+ros2 run mag_analysis_py mag_live_plot        # 3 gráficos ao vivo
+```
+
+O `mag_live_plot` precisa do driver e do `mag_analysis_node` já a correr
+(subscreve `/mag658/data` e `/mag658/analysis`). Como o threshold não é
+publicado em `AnalyzedData` — é um parâmetro interno do `mag_analysis` — o
+`mag_live_plot` declara o seu próprio, com a mesma omissão (5.0). Se o
+`mag_analysis` estiver a correr com outro valor, arranca-se o `mag_live_plot`
+com o mesmo, para a banda desenhada corresponder à deteção real:
+
+```bash
+ros2 run mag_analysis_py mag_live_plot --ros-args -p threshold:=8.0
 ```
 
 ## Entrada E Saida

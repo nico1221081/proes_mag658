@@ -10,8 +10,6 @@
  *   - motor_hw.c: GPIO, PWM, leitura dos encoders e funcoes matematicas simples;
  *   - motor_driver.cpp: ROS, cmd_vel, odometria, telemetria e timer.
  *
- * Assim, se algum dia trocares a biblioteca de GPIO, a maior parte da mudanca
- * fica concentrada aqui.
  */
 
 #include "motor_driver/motor_hw.h"
